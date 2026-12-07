@@ -4,11 +4,12 @@ tools:
   # we want to use a pinned version of binny to manage the toolchain (so binny manages itself!)
   - name: binny
     version:
-      want: v0.13.0
+      want: v0.14.0
     method: github-release
     with:
       repo: anchore/binny
 
+  # used by the DB quality gate (both setups scan with this one binary) and the listing smoke tests
   - name: grype
     version:
       want: main
@@ -17,10 +18,18 @@ tools:
       module: github.com/anchore/grype
       entrypoint: cmd/grype
 
+  # used to run the DB quality gate
+  - name: yardstick
+    version:
+      want: v0.17.0
+    method: github-release
+    with:
+      repo: anchore/yardstick
+
   # used at release to generate the changelog
   - name: chronicle
     version:
-      want: v0.8.3
+      want: v0.13.1
     method: github-release
     with:
       repo: anchore/chronicle
@@ -28,7 +37,7 @@ tools:
   # used for linting
   - name: golangci-lint
     version:
-      want: v2.11.4
+      want: v2.15.0
     method: github-release
     with:
       repo: golangci/golangci-lint
@@ -36,7 +45,7 @@ tools:
   # used for showing the changelog at release
   - name: glow
     version:
-      want: v2.1.2
+      want: v3.0.0
     method: github-release
     with:
       repo: charmbracelet/glow
@@ -44,7 +53,7 @@ tools:
   # used to release all artifacts
   - name: goreleaser
     version:
-      want: v2.15.4
+      want: nightly
     method: github-release
     with:
       repo: goreleaser/goreleaser
@@ -68,7 +77,7 @@ tools:
   # used for triggering a release
   - name: gh
     version:
-      want: v2.91.0
+      want: v2.106.0
     method: github-release
     with:
       repo: cli/cli
@@ -76,14 +85,14 @@ tools:
   # used to upload test fixture cache
   - name: oras
     version:
-      want: v1.3.2
+      want: v1.4.0
     method: github-release
     with:
       repo: oras-project/oras
 
   - name: crane
     version:
-      want: v0.21.5
+      want: v0.22.1
     method: go-install
     with:
       module: github.com/google/go-containerregistry

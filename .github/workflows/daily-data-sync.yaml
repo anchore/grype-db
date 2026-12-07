@@ -45,7 +45,7 @@ jobs:
       large-providers: ${{ steps.split-providers.outputs.large-providers }}
       other-providers: ${{ steps.split-providers.outputs.other-providers }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -135,7 +135,7 @@ jobs:
         provider: ${{fromJson(needs.discover-providers.outputs.multicore-providers)}}
       fail-fast: false
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -162,7 +162,7 @@ jobs:
         run: make refresh-provider-cache provider="$PROVIDER"
 
       - name: Notify Slack on failure
-        uses: slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c #v3.0.3
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa #v4.1.0
         with:
           webhook: ${{ secrets.SLACK_TOOLBOX_WEBHOOK_URL }}
           webhook-type: incoming-webhook
@@ -180,8 +180,10 @@ jobs:
         if: ${{ always() && job.status != 'success' && env.SLACK_NOTIFICATIONS == 'true' }}
 
       - name: Upload the provider workspace state
-        # even if the job fails, we want to upload yesterdays cache as todays cache to continue the DB build
-        if: ${{ always() }}
+        # only upload on success: a failed pull can leave a partially-updated workspace behind, which
+        # must not be published. Consumers pull the "latest" tag, which stays pointed at the last
+        # successful sync when this step is skipped.
+        if: ${{ success() }}
         env:
           PROVIDER: ${{ matrix.provider }}
         run: make upload-provider-cache provider="$PROVIDER"
@@ -226,7 +228,7 @@ jobs:
         provider: ${{fromJson(needs.discover-providers.outputs.large-providers)}}
       fail-fast: false
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -253,7 +255,7 @@ jobs:
         run: make refresh-provider-cache provider="$PROVIDER"
 
       - name: Notify Slack on failure
-        uses: slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c #v3.0.3
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa #v4.1.0
         with:
           webhook: ${{ secrets.SLACK_TOOLBOX_WEBHOOK_URL }}
           webhook-type: incoming-webhook
@@ -271,8 +273,10 @@ jobs:
         if: ${{ always() && job.status != 'success' && env.SLACK_NOTIFICATIONS == 'true' }}
 
       - name: Upload the provider workspace state
-        # even if the job fails, we want to upload yesterdays cache as todays cache to continue the DB build
-        if: ${{ always() }}
+        # only upload on success: a failed pull can leave a partially-updated workspace behind, which
+        # must not be published. Consumers pull the "latest" tag, which stays pointed at the last
+        # successful sync when this step is skipped.
+        if: ${{ success() }}
         env:
           PROVIDER: ${{ matrix.provider }}
         run: make upload-provider-cache provider="$PROVIDER"
@@ -310,7 +314,7 @@ jobs:
         provider: ${{fromJson(needs.discover-providers.outputs.other-providers)}}
       fail-fast: false
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -337,7 +341,7 @@ jobs:
         run: make refresh-provider-cache provider="$PROVIDER"
 
       - name: Notify Slack on failure
-        uses: slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c #v3.0.3
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa #v4.1.0
         with:
           webhook: ${{ secrets.SLACK_TOOLBOX_WEBHOOK_URL }}
           webhook-type: incoming-webhook
@@ -355,8 +359,10 @@ jobs:
         if: ${{ always() && job.status != 'success' && env.SLACK_NOTIFICATIONS == 'true' }}
 
       - name: Upload the provider workspace state
-        # even if the job fails, we want to upload yesterdays cache as todays cache to continue the DB build
-        if: ${{ always() }}
+        # only upload on success: a failed pull can leave a partially-updated workspace behind, which
+        # must not be published. Consumers pull the "latest" tag, which stays pointed at the last
+        # successful sync when this step is skipped.
+        if: ${{ success() }}
         env:
           PROVIDER: ${{ matrix.provider }}
         run: make upload-provider-cache provider="$PROVIDER"

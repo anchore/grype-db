@@ -23,7 +23,7 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}/cpu=2/ram=8/family=m5+m6+m7+t3+t4/spot=price-capacity-optimized
     steps:
 
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -41,7 +41,7 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}/cpu=2/ram=8/family=m5+m6+m7+t3+t4/spot=price-capacity-optimized
     steps:
 
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -61,7 +61,7 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}/cpu=2/ram=8/family=m5+m6+m7+t3+t4/spot=price-capacity-optimized
     steps:
 
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -80,7 +80,7 @@ jobs:
       contents: read
     runs-on: runs-on=${{ github.run_id }}/cpu=16/ram=32/family=c5+c6+c7/spot=price-capacity-optimized
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -102,7 +102,7 @@ jobs:
       # why not use actions/upload-artifact? It is very slow (3 minutes to upload ~600MB of data, vs 10 seconds with this approach).
       # see https://github.com/actions/upload-artifact/issues/199 for more info
       - name: Upload snapshot artifacts
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae #v5.0.5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
         with:
           path: snapshot
           key: snapshot-build-${{ github.run_id }}
@@ -116,7 +116,7 @@ jobs:
       schema-versions: ${{ steps.read-schema-versions.outputs.schema-versions }}
     steps:
 
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -131,6 +131,8 @@ jobs:
     name: "Acceptance tests"
     needs: Discover-Schema-Versions
     runs-on: runs-on=${{ github.run_id }}-acceptance-${{ strategy.job-index }}/family=i7ie/cpu=4+16/ram=32+64/spot=price-capacity-optimized
+    # usually under an hour; a hung scan or fetch would otherwise hold the runner for 6
+    timeout-minutes: 150
     strategy:
       matrix:
         schema-version: ${{fromJson(needs.Discover-Schema-Versions.outputs.schema-versions)}}
@@ -140,9 +142,8 @@ jobs:
       packages: read
     steps:
 
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
-          submodules: true
           persist-credentials: false
 
       - name: Bootstrap environment
@@ -162,6 +163,48 @@ jobs:
           FORCE_COLOR: true
           SCHEMA_VERSION: ${{ matrix.schema-version }}
         run: make db-acceptance schema="$SCHEMA_VERSION"
+
+      - name: Archive the quality gate state
+        if: ${{ failure() }}
+        env:
+          SCHEMA_VERSION: ${{ matrix.schema-version }}
+        run: tar -czvf "qg-capture-state-v$SCHEMA_VERSION.tar.gz" --ignore-failed-read data/yardstick/gates .yardstick/runs
+
+      - name: Upload the quality gate state
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qg-capture-state-v${{ matrix.schema-version }}
+          path: qg-capture-state-v${{ matrix.schema-version }}.tar.gz
+
+      - name: Show instructions to debug
+        if: ${{ failure() }}
+        env:
+          SCHEMA_VERSION: ${{ matrix.schema-version }}
+        run: |
+          cat << EOF >> $GITHUB_STEP_SUMMARY
+          ## Troubleshooting a failed quality gate (schema v$SCHEMA_VERSION)
+
+          Download the \`qg-capture-state-v$SCHEMA_VERSION\` artifact from this workflow run. It holds the gate files and their scans,
+          which re-score without the DB or new scans. Artifacts from fork PRs are untrusted, so extract it into a new, empty
+          directory outside your checkout and run the yardstick from your own checkout (\`make bootstrap-tools\` installs it):
+          \`\`\`bash
+          GRYPE_DB=/path/to/your/grype-db/checkout
+          mkdir /tmp/qg-capture-state-v$SCHEMA_VERSION && cd /tmp/qg-capture-state-v$SCHEMA_VERSION
+          unzip ~/Downloads/qg-capture-state-v$SCHEMA_VERSION.zip
+          # expect only data/yardstick/gates/ and .yardstick/runs/
+          tar -tzf qg-capture-state-v$SCHEMA_VERSION.tar.gz
+          tar -xzf qg-capture-state-v$SCHEMA_VERSION.tar.gz
+          # score never runs grype, it reads .yardstick/runs from the working directory
+          "\$GRYPE_DB/.tool/yardstick" score data/yardstick/gates/*.yaml -o table
+          \`\`\`
+
+          Then label what changed (gate-N is the failing gate) into a local checkout of https://github.com/anchore/claims and
+          open a PR there:
+          \`\`\`bash
+          "\$GRYPE_DB/.tool/yardstick" claims serve data/yardstick/gates/gate-N.yaml --claims /path/to/your/claims/checkout --open
+          \`\`\`
+          EOF
 
   # Note: changing this job name requires making the same update in the .github/workflows/release.yaml pipeline
   # and possibly in branch protection rules
@@ -189,7 +232,7 @@ jobs:
     needs: [Build-Snapshot-Artifacts]
     runs-on: runs-on=${{ github.run_id }}/cpu=2/ram=8/family=m5+m6+m7+t3+t4/spot=price-capacity-optimized
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           persist-credentials: false
 
@@ -199,13 +242,13 @@ jobs:
           python: false
 
       - name: Restore CLI test-fixture cache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae #v5.0.5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
         with:
           path: ${{ github.workspace }}/test/cli/test-fixtures/cache
           key: ${{ runner.os }}-cli-test-cache-${{ hashFiles('test/cli/test-fixtures/cache.fingerprint') }}
 
       - name: Download snapshot build
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae #v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 #v6.1.0
         with:
           path: snapshot
           key: snapshot-build-${{ github.run_id }}
@@ -220,9 +263,8 @@ jobs:
       contents: read
     runs-on: runs-on=${{ github.run_id }}/cpu=8/ram=32/family=m5+m6+m7+t3+t4/spot=price-capacity-optimized
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
-          submodules: true
           persist-credentials: false
 
       - name: Bootstrap environment
