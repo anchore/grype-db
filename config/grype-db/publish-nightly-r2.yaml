@@ -21,6 +21,7 @@ provider:
     - name: debian
     - name: dhi
     - name: echo
+    - name: echo-osv
     - name: eol
     - name: epss
     - name: fedora
