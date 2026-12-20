@@ -25,6 +25,7 @@ expected-providers:
   - oracle
   - rapidfort
   - rhel
+  - seal
   - sles
   - ubuntu
   - wolfi

@@ -34,6 +34,7 @@ provider:
     - name: photon
     - name: rapidfort
     - name: rhel
+    - name: seal
     - name: secureos
     - name: sles
     - name: ubuntu
