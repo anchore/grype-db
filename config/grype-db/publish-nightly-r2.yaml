@@ -36,6 +36,7 @@ provider:
     - name: rhel
     - name: secureos
     - name: sles
+    - name: spring
     - name: ubuntu
     - name: wolfi
 
